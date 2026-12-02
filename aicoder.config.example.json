@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "defaultMode": "plan",
+  "routing": {
+    "strategy": "failover",
+    "fallbackChain": ["default", "smart", "fast"]
+  },
+  "aliases": {
+    "default": { "providerId": "openrouter", "model": "openai/gpt-4o-mini" },
+    "fast": { "providerId": "openrouter", "model": "openai/gpt-4o-mini" },
+    "smart": { "providerId": "openrouter", "model": "anthropic/claude-3.5-sonnet" }
+  },
+  "providers": [
+    {
+      "id": "nvidia-nim",
+      "type": "nvidia-nim",
+      "label": "NVIDIA NIM",
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "accounts": [
+        { "id": "nim-1", "label": "primary", "weight": 100, "costLimit": 0 }
+      ]
+    },
+    {
+      "id": "openrouter",
+      "type": "openrouter",
+      "label": "OpenRouter",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "accounts": [
+        { "id": "or-1", "label": "primary", "weight": 100, "costLimit": 0 }
+      ]
+    },
+    {
+      "id": "kilo-gateway",
+      "type": "kilo-gateway",
+      "label": "Kilo Gateway",
+      "baseUrl": "https://api.kilo.ai/v1",
+      "accounts": [
+        { "id": "kilo-1", "label": "primary", "weight": 100, "costLimit": 0 }
+      ]
+    },
+    {
+      "id": "generic",
+      "type": "openai-compat",
+      "label": "Generic OpenAI-kompatibel",
+      "baseUrl": "https://example.com/v1",
+      "accounts": [
+        { "id": "gen-1", "label": "primary", "weight": 100, "costLimit": 0 }
+      ]
+    }
+  ],
+  "agent": {
+    "maxIterations": 25,
+    "hardTimeoutSeconds": 300,
+    "contextTokenBudget": 128000,
+    "maxFileBytes": 1048576
+  }
+}

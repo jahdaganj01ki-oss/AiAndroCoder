@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AiAndroCoder</string>
+
+    <!-- Navigation / screens -->
+    <string name="screen_onboarding">Einrichtung</string>
+    <string name="screen_chat">Chat</string>
+    <string name="screen_plan">Plan</string>
+    <string name="screen_sessions">Sitzungen</string>
+    <string name="screen_providers">Provider</string>
+    <string name="screen_accounts">Accounts</string>
+    <string name="screen_settings">Einstellungen</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Willkommen bei AiAndroCoder</string>
+    <string name="onboarding_provider">Provider wählen</string>
+    <string name="onboarding_key">API-Schlüssel eingeben</string>
+    <string name="onboarding_account">Account anlegen</string>
+    <string name="onboarding_folder">Projektordner wählen</string>
+    <string name="onboarding_finish">Fertigstellen</string>
+
+    <!-- Chat -->
+    <string name="chat_hint">Prompt eingeben…</string>
+    <string name="chat_send">Senden</string>
+    <string name="chat_cancel">Abbrechen</string>
+    <string name="chat_mode_plan">Plan-Modus</string>
+    <string name="chat_mode_build">Build-Modus</string>
+
+    <!-- Plan -->
+    <string name="plan_execute">Plan ausführen</string>
+    <string name="plan_step_open">offen</string>
+    <string name="plan_step_active">aktiv</string>
+    <string name="plan_step_done">erledigt</string>
+    <string name="plan_step_failed">fehlgeschlagen</string>
+    <string name="plan_build_auto">automatisch</string>
+    <string name="plan_build_stepwise">schrittweise</string>
+
+    <!-- Providers / accounts -->
+    <string name="provider_add">Provider hinzufügen</string>
+    <string name="account_add">Account hinzufügen</string>
+    <string name="account_key">API-Schlüssel</string>
+    <string name="account_weight">Gewicht</string>
+    <string name="account_cost_limit">Kostenlimit</string>
+    <string name="strategy_failover">Failover</string>
+    <string name="strategy_round_robin">Round-Robin</string>
+    <string name="strategy_least_used">Least-Used</string>
+
+    <!-- Settings -->
+    <string name="settings_aliases">Modell-Aliase</string>
+    <string name="settings_project_folder">Projektordner</string>
+    <string name="settings_clear_session">Sitzungen löschen</string>
+
+    <!-- Common -->
+    <string name="action_save">Speichern</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_ok">OK</string>
+    <string name="error_no_key">Kein API-Schlüssel konfiguriert.</string>
+    <string name="error_no_folder">Kein Projektordner gewählt.</string>
+</resources>
