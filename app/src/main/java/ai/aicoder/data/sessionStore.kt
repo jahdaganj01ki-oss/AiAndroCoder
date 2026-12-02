@@ -43,6 +43,32 @@ data class PlanStepEntity(
 )
 
 // In-memory DAO implementations (Room replaced to unblock CI without KSP).
+
+interface SessionDao {
+    suspend fun upsert(session: SessionEntity)
+    suspend fun update(session: SessionEntity)
+    fun observeAll(): Flow<List<SessionEntity>>
+    fun observeForProject(projectId: String): Flow<List<SessionEntity>>
+    suspend fun get(id: String): SessionEntity?
+    suspend fun delete(id: String)
+    suspend fun clear()
+}
+
+interface MessageDao {
+    suspend fun insert(message: MessageEntity)
+    fun observeForSession(sessionId: String): Flow<List<MessageEntity>>
+    suspend fun getForSession(sessionId: String): List<MessageEntity>
+    suspend fun nextIndex(sessionId: String): Int
+    suspend fun clearForSession(sessionId: String)
+}
+
+interface PlanStepDao {
+    suspend fun upsert(step: PlanStepEntity)
+    fun observeForSession(sessionId: String): Flow<List<PlanStepEntity>>
+    suspend fun getForSession(sessionId: String): List<PlanStepEntity>
+    suspend fun clearForSession(sessionId: String)
+}
+
 class InMemorySessionDao : SessionDao {
     private val items = MutableStateFlow<List<SessionEntity>>(emptyList())
     override suspend fun upsert(session: SessionEntity) {

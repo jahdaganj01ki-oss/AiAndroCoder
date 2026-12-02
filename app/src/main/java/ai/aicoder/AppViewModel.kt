@@ -199,7 +199,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun sendPrompt(prompt: String) {
         if (prompt.isBlank()) return
-        val session = _currentSession.value ?: createSession(config.value.defaultMode)
+        if (_currentSession.value == null) createSession(config.value.defaultMode)
+        val session = _currentSession.value!!
         val mode = runCatching { AgentMode.valueOf(session.mode) }.getOrDefault(AgentMode.PLAN)
         val model = session.model ?: "default"
         _chat.value = ChatUiState(running = true)
