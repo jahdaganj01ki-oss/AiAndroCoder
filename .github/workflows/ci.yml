@@ -11,9 +11,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: ./app
 
     steps:
       - name: Checkout repository
@@ -40,13 +37,13 @@ jobs:
         run: chmod +x gradlew
 
       - name: Assemble Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew :app:assembleDebug
 
       - name: Run Unit Tests
-        run: ./gradlew test
+        run: ./gradlew :app:test
 
       - name: Run Lint
-        run: ./gradlew lint
+        run: ./gradlew :app:lint
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

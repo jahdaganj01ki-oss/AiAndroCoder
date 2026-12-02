@@ -9,9 +9,6 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    defaults:
-      run:
-        working-directory: ./app
 
     steps:
       - name: Checkout repository
@@ -41,7 +38,7 @@ jobs:
 
       - name: Assemble Release APK (universal + per-ABI)
         run: |
-          ./gradlew assembleUniversal assembleRelease
+          ./gradlew :app:assembleUniversal :app:assembleRelease
 
       - name: Upload Release APKs artifact
         uses: actions/upload-artifact@v4
