@@ -42,7 +42,7 @@ class AppContainer(context: Context) {
 
     val agentLoop by lazy { AgentLoop(router, projectStore) }
 
-    val sessionDao get() = database.sessionDao()
-    val messageDao get() = database.messageDao()
-    val planStepDao get() = database.planStepDao()
+    val sessionDao get() = database.sessionDao
+    val messageDao get() = database.messageDao
+    val planStepDao get() = database.planStepDao
 }

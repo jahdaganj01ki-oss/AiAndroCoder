@@ -223,7 +223,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 persistMessage(session.id, "assistant", result.text.ifBlank { _chat.value.streamingText })
                 if (result.plan != null) persistPlan(session.id, result.plan!!)
                 touchSession(session.copy(updatedAt = System.currentTimeMillis()))
-                _chat.value = ChatUiState(running = false, error = result.timedOut ? "Timeout" : null)
+                _chat.value = ChatUiState(running = false, error = if (result.timedOut) "Timeout" else null)
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 _chat.value = ChatUiState(running = false, error = t.message)
