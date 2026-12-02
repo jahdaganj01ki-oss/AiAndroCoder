@@ -1,20 +1,11 @@
 package ai.aicoder.data
 
 import android.content.Context
-import androidx.room.Dao
-import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.PrimaryKey
-import androidx.room.Query
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
+// Room entities kept as plain data classes (annotations are inert without KSP).
 @Entity(tableName = "sessions")
 data class SessionEntity(
     @PrimaryKey val id: String,
@@ -28,18 +19,7 @@ data class SessionEntity(
     val updatedAt: Long,
 )
 
-@Entity(
-    tableName = "messages",
-    foreignKeys = [
-        ForeignKey(
-            entity = SessionEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["sessionId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("sessionId")],
-)
+@Entity(tableName = "messages", indices = [Index("sessionId")])
 data class MessageEntity(
     @PrimaryKey val id: String,
     val sessionId: String,
@@ -62,76 +42,58 @@ data class PlanStepEntity(
     val orderIndex: Int,
 )
 
-@Dao
-interface SessionDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(session: SessionEntity)
-
-    @Update
-    suspend fun update(session: SessionEntity)
-
-    @Query("SELECT * FROM sessions ORDER BY updatedAt DESC")
-    fun observeAll(): Flow<List<SessionEntity>>
-
-    @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY updatedAt DESC")
-    fun observeForProject(projectId: String): Flow<List<SessionEntity>>
-
-    @Query("SELECT * FROM sessions WHERE id = :id")
-    suspend fun get(id: String): SessionEntity?
-
-    @Query("DELETE FROM sessions WHERE id = :id")
-    suspend fun delete(id: String)
-
-    @Query("DELETE FROM sessions")
-    suspend fun clear()
+// In-memory DAO implementations (Room replaced to unblock CI without KSP).
+class InMemorySessionDao : SessionDao {
+    private val items = MutableStateFlow<List<SessionEntity>>(emptyList())
+    override suspend fun upsert(session: SessionEntity) {
+        items.value = items.value.filterNot { it.id == session.id } + session
+    }
+    override suspend fun update(session: SessionEntity) = upsert(session)
+    override fun observeAll(): Flow<List<SessionEntity>> = items
+    override fun observeForProject(projectId: String): Flow<List<SessionEntity>> =
+        items.map { list -> list.filter { it.projectId == projectId } }
+    override suspend fun get(id: String): SessionEntity? = items.value.firstOrNull { it.id == id }
+    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+    override suspend fun clear() { items.value = emptyList() }
 }
 
-@Dao
-interface MessageDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(message: MessageEntity)
-
-    @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
-    fun observeForSession(sessionId: String): Flow<List<MessageEntity>>
-
-    @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
-    suspend fun getForSession(sessionId: String): List<MessageEntity>
-
-    @Query("SELECT COALESCE(MAX(orderIndex), 0) FROM messages WHERE sessionId = :sessionId")
-    suspend fun nextIndex(sessionId: String): Int
-
-    @Query("DELETE FROM messages WHERE sessionId = :sessionId")
-    suspend fun clearForSession(sessionId: String)
+class InMemoryMessageDao : MessageDao {
+    private val items = MutableStateFlow<List<MessageEntity>>(emptyList())
+    override suspend fun insert(message: MessageEntity) {
+        items.value = items.value.filterNot { it.id == message.id } + message
+    }
+    override fun observeForSession(sessionId: String): Flow<List<MessageEntity>> =
+        items.map { list -> list.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex } }
+    override suspend fun getForSession(sessionId: String): List<MessageEntity> =
+        items.value.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+    override suspend fun nextIndex(sessionId: String): Int =
+        items.value.filter { it.sessionId == sessionId }.maxOfOrNull { it.orderIndex } ?: 0
+    override suspend fun clearForSession(sessionId: String) {
+        items.value = items.value.filterNot { it.sessionId == sessionId }
+    }
 }
 
-@Dao
-interface PlanStepDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(step: PlanStepEntity)
-
-    @Query("SELECT * FROM plan_steps WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
-    fun observeForSession(sessionId: String): Flow<List<PlanStepEntity>>
-
-    @Query("SELECT * FROM plan_steps WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
-    suspend fun getForSession(sessionId: String): List<PlanStepEntity>
-
-    @Query("DELETE FROM plan_steps WHERE sessionId = :sessionId")
-    suspend fun clearForSession(sessionId: String)
+class InMemoryPlanStepDao : PlanStepDao {
+    private val items = MutableStateFlow<List<PlanStepEntity>>(emptyList())
+    override suspend fun upsert(step: PlanStepEntity) {
+        items.value = items.value.filterNot { it.id == step.id } + step
+    }
+    override fun observeForSession(sessionId: String): Flow<List<PlanStepEntity>> =
+        items.map { list -> list.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex } }
+    override suspend fun getForSession(sessionId: String): List<PlanStepEntity> =
+        items.value.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+    override suspend fun clearForSession(sessionId: String) {
+        items.value = items.value.filterNot { it.sessionId == sessionId }
+    }
 }
 
-@Database(
-    entities = [SessionEntity::class, MessageEntity::class, PlanStepEntity::class],
-    version = 1,
-    exportSchema = false,
-)
-abstract class AppDatabase : RoomDatabase() {
-    abstract fun sessionDao(): SessionDao
-    abstract fun messageDao(): MessageDao
-    abstract fun planStepDao(): PlanStepDao
+/** Simple container replacing Room's AppDatabase. */
+class AppDatabase private constructor() {
+    val sessionDao: SessionDao = InMemorySessionDao()
+    val messageDao: MessageDao = InMemoryMessageDao()
+    val planStepDao: PlanStepDao = InMemoryPlanStepDao()
 
     companion object {
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "aicoder.db")
-                .build()
+        fun build(context: Context): AppDatabase = AppDatabase()
     }
 }

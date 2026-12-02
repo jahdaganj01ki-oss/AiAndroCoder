@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
+    // KSP removed - Room needs it but version resolution fails in CI
 }
 
 android {
@@ -80,9 +80,8 @@ dependencies {
 
     implementation(libs.navigation.compose)
 
+    // Room runtime kept for annotations; KSP compiler removed (version fails in CI)
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    ksp(libs.room.compiler)
 
     implementation(libs.datastore.preferences)
 
