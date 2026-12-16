@@ -13,19 +13,25 @@ import kotlinx.serialization.json.Json
 
 private val Context.statsDataStore by preferencesDataStore(name = "account_stats")
 
+interface AccountStatsStore {
+    val states: Flow<Map<String, AccountState>>
+    suspend fun current(): Map<String, AccountState>
+    suspend fun save(states: Map<String, AccountState>)
+}
+
 /** Persists per-account runtime states (counters, cooldown, circuit breaker). */
-class StatsStore(private val context: Context) {
+class StatsStore(private val context: Context) : AccountStatsStore {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val statesKey = stringPreferencesKey("account_states_json")
 
-    val states: Flow<Map<String, AccountState>> = context.statsDataStore.data.map { prefs ->
+    override val states: Flow<Map<String, AccountState>> = context.statsDataStore.data.map { prefs ->
         decode(prefs[statesKey])
     }
 
-    suspend fun current(): Map<String, AccountState> = states.first()
+    override suspend fun current(): Map<String, AccountState> = states.first()
 
-    suspend fun save(states: Map<String, AccountState>) {
+    override suspend fun save(states: Map<String, AccountState>) {
         context.statsDataStore.edit { prefs ->
             prefs[statesKey] = json.encodeToString(states)
         }
