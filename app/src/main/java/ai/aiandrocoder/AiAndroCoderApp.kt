@@ -3,7 +3,16 @@ package ai.aiandrocoder
 import android.app.Application
 
 /**
- * Application entry point. Dependency wiring lives here and grows with later
- * milestones; M0 only establishes the multi-module foundation.
+ * Application entry point. Holds the [AppContainer] with all dependencies;
+ * the wiring grows with later milestones.
  */
-class AiAndroCoderApp : Application()
+class AiAndroCoderApp : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
