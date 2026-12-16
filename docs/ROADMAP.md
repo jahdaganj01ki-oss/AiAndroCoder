@@ -5,7 +5,7 @@ AiAndroCoder wird in Meilensteinen gebaut. Ein Meilenstein gilt als fertig, wenn
 | Meilenstein | Inhalt | Status |
 |---|---|---|
 | M0 | Fundament: Multi-Modul-Gerüst, Version Catalog, CI, Platzhalter-Screen | Fertig |
-| M1 | Kernlogik: Config-Schema, Provider-Adapter, Router mit allen Wechselstrategien, Unit-Tests | Offen |
+| M1 | Kernlogik: Config-Schema, Provider-Adapter, Router mit allen Wechselstrategien, Unit-Tests | Fertig |
 | M2 | Provider-UI: Onboarding, Account-Verwaltung, Modellkatalog mit Free-Filter, Statistiken | Offen |
 | M3 | Agent und lokale Projekte: Tool-Loop, Modi, Snapshots, Dateiansicht mit Diff | Offen |
 | M4 | GitHub: OAuth Device Flow + PAT, Import, Sync über Git-Data-API, Pull Requests, Freigaben | Offen |
