@@ -1,60 +1,92 @@
 package ai.aiandrocoder.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import ai.aiandrocoder.ui.providers.ModelCatalogScreen
+import ai.aiandrocoder.ui.providers.OnboardingScreen
+import ai.aiandrocoder.ui.providers.ProvidersScreen
+import ai.aiandrocoder.ui.providers.ProvidersViewModel
+import ai.aiandrocoder.ui.providers.RoutingSettingsScreen
+import ai.aiandrocoder.ui.providers.StatsScreen
+import ai.aiandrocoder.ui.providers.TestChatScreen
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import ai.aiandrocoder.core.CoreInfo
-import ai.aiandrocoder.ui.theme.AiAndroCoderTheme
 
-/**
- * Root composable. M0 shows a placeholder screen that proves the module
- * wiring (app -> ui -> core) compiles and runs. Real navigation arrives
- * with the onboarding milestone.
- */
-@Composable
-fun AiAndroCoderRoot() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "AiAndroCoder",
-                style = MaterialTheme.typography.headlineMedium
-            )
-            Text(
-                text = "Meilenstein 0: Fundament steht.",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            Text(
-                text = "Config-Schema v${CoreInfo.CONFIG_SCHEMA_VERSION}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-    }
+private enum class Tab(val label: String) {
+    PROVIDERS("Provider"),
+    ROUTING("Wechsel"),
+    STATS("Statistik"),
+    CHAT("Test-Chat")
 }
 
-@Preview(showBackground = true)
+/**
+ * Root composable: onboarding gate, then bottom navigation across the
+ * provider management screens of milestone M2.
+ */
 @Composable
-private fun AiAndroCoderRootPreview() {
-    AiAndroCoderTheme {
-        AiAndroCoderRoot()
+fun AiAndroCoderRoot(dependencies: AppDependencies) {
+    val viewModel = remember { ProvidersViewModel(dependencies) }
+    val state by viewModel.state.collectAsState()
+    var tab by remember { mutableStateOf(Tab.PROVIDERS) }
+    var modelsForProvider by remember { mutableStateOf<String?>(null) }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        when {
+            !state.loaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            state.onboardingNeeded -> OnboardingScreen(state, viewModel)
+            else -> Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        Tab.entries.forEach { entry ->
+                            NavigationBarItem(
+                                selected = tab == entry && modelsForProvider == null,
+                                onClick = {
+                                    tab = entry
+                                    modelsForProvider = null
+                                },
+                                icon = { Text(entry.label.take(1)) },
+                                label = { Text(entry.label) }
+                            )
+                        }
+                    }
+                }
+            ) { padding ->
+                Box(modifier = Modifier.padding(padding)) {
+                    val modelsProviderId = modelsForProvider
+                    when {
+                        modelsProviderId != null -> ModelCatalogScreen(
+                            providerId = modelsProviderId,
+                            state = state,
+                            viewModel = viewModel,
+                            onBack = { modelsForProvider = null }
+                        )
+                        tab == Tab.PROVIDERS -> ProvidersScreen(
+                            state = state,
+                            viewModel = viewModel,
+                            onOpenModels = { modelsForProvider = it }
+                        )
+                        tab == Tab.ROUTING -> RoutingSettingsScreen(state, viewModel)
+                        tab == Tab.STATS -> StatsScreen(state)
+                        tab == Tab.CHAT -> TestChatScreen(state, viewModel)
+                    }
+                }
+            }
+        }
     }
 }
