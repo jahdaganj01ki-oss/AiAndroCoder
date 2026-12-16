@@ -2,8 +2,10 @@ package ai.aiandrocoder.core.routing
 
 import ai.aiandrocoder.core.config.RoutingSettings
 import ai.aiandrocoder.core.llm.ProviderError
+import kotlinx.serialization.Serializable
 
 /** One recorded attempt outcome, kept for the BEST_ACCOUNT sliding window. */
+@Serializable
 data class AttemptOutcome(
     val success: Boolean,
     val latencyMs: Long
@@ -13,6 +15,7 @@ data class AttemptOutcome(
  * Runtime state of one account: counters, cooldown and circuit breaker.
  * Pure value object; [recordOutcome] returns the next state.
  */
+@Serializable
 data class AccountState(
     val accountId: String,
     val requestCount: Long = 0,
