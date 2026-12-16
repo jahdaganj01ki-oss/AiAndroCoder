@@ -46,6 +46,12 @@ class RoutingLlmClient(
 
     fun allAccountStates(): Map<String, AccountState> = states.toMap()
 
+    /** Restores persisted account states (counters, cooldowns) at app start. */
+    fun restoreStates(restored: Map<String, AccountState>) {
+        states.clear()
+        states.putAll(restored)
+    }
+
     suspend fun chat(
         config: AppConfig,
         alias: ModelAlias,
