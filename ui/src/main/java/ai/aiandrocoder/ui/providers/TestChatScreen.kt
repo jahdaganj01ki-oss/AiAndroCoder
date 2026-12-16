@@ -78,7 +78,10 @@ fun TestChatScreen(state: ProvidersUiState, viewModel: ProvidersViewModel, onBac
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MonoChip("Strategie: ${strategyLabel(state.config.effectiveStrategy(alias, target?.let { state.config.provider(it.providerId) }))}")
+            val strategy = target?.let { state.config.provider(it.providerId) }
+                ?.let { state.config.effectiveStrategy(alias, it) }
+                ?: state.config.routing.globalStrategy
+            MonoChip("Strategie: ${strategyLabel(strategy)}")
             MonoChip("$requestCount Requests")
             if (state.chatBusy) MonoChip("Anfrage läuft …", highlighted = true)
         }
