@@ -4,6 +4,11 @@ import ai.aiandrocoder.core.config.AccountConfig
 import ai.aiandrocoder.core.config.ProviderConfig
 import ai.aiandrocoder.core.config.ProviderKind
 import ai.aiandrocoder.providers.ProviderRegistry
+import ai.aiandrocoder.ui.components.InitialAvatar
+import ai.aiandrocoder.ui.components.MonoChip
+import ai.aiandrocoder.ui.components.PanelCard
+import ai.aiandrocoder.ui.components.SectionHeader
+import ai.aiandrocoder.ui.components.StatusBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,11 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -41,30 +51,36 @@ fun ProvidersScreen(
 ) {
     var showAddProvider by remember { mutableStateOf(false) }
     var addAccountFor by remember { mutableStateOf<String?>(null) }
+    val now = remember { System.currentTimeMillis() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Provider & Accounts", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "Jeder Provider kann beliebig viele Accounts haben. Keys bleiben verschlüsselt auf dem Gerät.",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Provider & Accounts", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Beliebig viele Accounts pro Provider. Keys bleiben verschlüsselt auf dem Gerät.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         items(state.config.providers, key = { it.id }) { provider ->
             ProviderCard(
                 provider = provider,
                 state = state,
                 viewModel = viewModel,
+                now = now,
                 onAddAccount = { addAccountFor = provider.id },
                 onOpenModels = { onOpenModels(provider.id) }
             )
         }
         item {
             Button(onClick = { showAddProvider = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Provider hinzufügen")
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text("  Provider hinzufügen")
             }
         }
     }
@@ -94,28 +110,47 @@ private fun ProviderCard(
     provider: ProviderConfig,
     state: ProvidersUiState,
     viewModel: ProvidersViewModel,
+    now: Long,
     onAddAccount: () -> Unit,
     onOpenModels: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
-                    Text(provider.baseUrl, style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(onClick = { viewModel.deleteProvider(provider.id) }) { Text("Löschen") }
+    PanelCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            InitialAvatar(provider.displayName.take(1))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    provider.baseUrl,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            if (provider.accounts.isEmpty()) {
-                Text("Noch keine Accounts.", style = MaterialTheme.typography.bodyMedium)
+            StatusBadge(
+                "${provider.accounts.size} Accounts",
+                if (provider.accounts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary
+            )
+            TextButton(onClick = { viewModel.deleteProvider(provider.id) }) {
+                Icon(Icons.Filled.Delete, contentDescription = "Provider löschen")
             }
-            provider.accounts.forEach { account ->
-                AccountRow(provider, account, state, viewModel)
+        }
+        if (provider.accounts.isEmpty()) {
+            Text(
+                "Noch keine Accounts.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        provider.accounts.forEach { account ->
+            AccountRow(provider, account, state, viewModel, now)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onAddAccount) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text(" Account")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onAddAccount) { Text("Account hinzufügen") }
-                OutlinedButton(onClick = onOpenModels) { Text("Modelle") }
-            }
+            OutlinedButton(onClick = onOpenModels) { Text("Modelle") }
         }
     }
 }
@@ -125,47 +160,69 @@ private fun AccountRow(
     provider: ProviderConfig,
     account: AccountConfig,
     state: ProvidersUiState,
-    viewModel: ProvidersViewModel
+    viewModel: ProvidersViewModel,
+    now: Long
 ) {
     val testResult = state.testResults[account.id]
     val accountState = state.accountStates[account.id]
+    val (statusText, statusColor) = when {
+        !account.enabled -> "Deaktiviert" to MaterialTheme.colorScheme.onSurfaceVariant
+        accountState?.isCircuitOpen(now) == true -> "Circuit offen" to MaterialTheme.colorScheme.error
+        accountState?.isCoolingDown(now) == true -> "Cooldown" to MaterialTheme.colorScheme.error
+        else -> "Bereit" to MaterialTheme.colorScheme.primary
+    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(account.label, style = MaterialTheme.typography.bodyLarge)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(account.label, style = MaterialTheme.typography.bodyLarge)
+                    StatusBadge(statusText, statusColor)
+                }
                 Text(
                     "Key ${viewModel.maskedKey(account)} · Gewichtung ${account.weight}",
-                    style = MaterialTheme.typography.bodySmall
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                accountState?.let {
-                    Text(
-                        "Anfragen ${it.requestCount} · Fehler ${it.errorCount} · Rate-Limits ${it.rateLimitCount}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
             Switch(
                 checked = account.enabled,
                 onCheckedChange = { viewModel.setAccountEnabled(provider.id, account.id, it) }
             )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            accountState?.let {
+                MonoChip("${it.requestCount} Anfragen")
+                MonoChip("${it.errorCount} Fehler")
+                MonoChip("${it.rateLimitCount} Rate-Limits")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { viewModel.testConnection(provider, account) }) {
-                Text("Testen")
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Text(" Testen")
             }
             TextButton(onClick = { viewModel.deleteAccount(provider.id, account.id) }) { Text("Entfernen") }
-            if (state.testingAccounts.contains(account.id)) CircularProgressIndicator()
-            testResult?.let { result ->
-                Text(
-                    if (result.success) "OK · ${result.modelCount} Modelle · ${result.latencyMs} ms"
-                    else "Fehler: ${result.error?.message ?: "unbekannt"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (result.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                )
+            if (state.testingAccounts.contains(account.id)) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
+            testResult?.let { result ->
+                if (result.success) {
+                    StatusBadge("OK · ${result.modelCount} Modelle · ${result.latencyMs} ms", MaterialTheme.colorScheme.primary)
+                } else {
+                    StatusBadge("Fehler", MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        testResult?.takeIf { !it.success }?.let { result ->
+            Text(
+                result.error?.message ?: "Unbekannter Fehler",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }
@@ -176,9 +233,10 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onConfirm: (ProviderKind, S
     var baseUrl by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Provider hinzufügen") },
+        title = { Text("Provider hinzufügen", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Provider")
                 ProviderRegistry.presets.forEach { preset ->
                     FilterChip(
                         selected = kind == preset.kind,
@@ -214,7 +272,7 @@ private fun AddAccountDialog(onDismiss: () -> Unit, onConfirm: (String, String, 
     var weight by remember { mutableStateOf(AccountConfig.DEFAULT_WEIGHT.toString()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Account hinzufügen") },
+        title = { Text("Account hinzufügen", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -238,7 +296,8 @@ private fun AddAccountDialog(onDismiss: () -> Unit, onConfirm: (String, String, 
                 )
                 Text(
                     "Der Key wird nur verschlüsselt auf diesem Gerät gespeichert.",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
