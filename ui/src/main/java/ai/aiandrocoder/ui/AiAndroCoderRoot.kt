@@ -1,5 +1,6 @@
 package ai.aiandrocoder.ui
 
+import ai.aiandrocoder.ui.providers.AgentenHomeScreen
 import ai.aiandrocoder.ui.providers.ModelCatalogScreen
 import ai.aiandrocoder.ui.providers.OnboardingScreen
 import ai.aiandrocoder.ui.providers.ProvidersScreen
@@ -10,10 +11,17 @@ import ai.aiandrocoder.ui.providers.TestChatScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,43 +33,54 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 
-private enum class Tab(val label: String) {
-    PROVIDERS("Provider"),
-    ROUTING("Wechsel"),
-    STATS("Statistik"),
-    CHAT("Test-Chat")
+private enum class Tab(val label: String, val icon: ImageVector) {
+    AGENTS("Agenten", Icons.Filled.Home),
+    PROVIDERS("Provider", Icons.Filled.Person),
+    ROUTING("Wechsel", Icons.Filled.Refresh),
+    STATS("Statistik", Icons.Filled.List)
 }
 
 /**
- * Root composable: onboarding gate, then bottom navigation across the
- * provider management screens of milestone M2.
+ * Root composable: onboarding gate, then the agent-centric bottom
+ * navigation. The test chat opens as a session from the agents home.
  */
 @Composable
 fun AiAndroCoderRoot(dependencies: AppDependencies) {
     val viewModel = remember { ProvidersViewModel(dependencies) }
     val state by viewModel.state.collectAsState()
-    var tab by remember { mutableStateOf(Tab.PROVIDERS) }
+    var tab by remember { mutableStateOf(Tab.AGENTS) }
     var modelsForProvider by remember { mutableStateOf<String?>(null) }
+    var chatOpen by remember { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
             !state.loaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
             state.onboardingNeeded -> OnboardingScreen(state, viewModel)
             else -> Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    NavigationBar {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         Tab.entries.forEach { entry ->
                             NavigationBarItem(
-                                selected = tab == entry && modelsForProvider == null,
+                                selected = tab == entry && modelsForProvider == null && !chatOpen,
                                 onClick = {
                                     tab = entry
                                     modelsForProvider = null
+                                    chatOpen = false
                                 },
-                                icon = { Text(entry.label.take(1)) },
-                                label = { Text(entry.label) }
+                                icon = { Icon(entry.icon, contentDescription = entry.label) },
+                                label = { Text(entry.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
                         }
                     }
@@ -70,11 +89,17 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                 Box(modifier = Modifier.padding(padding)) {
                     val modelsProviderId = modelsForProvider
                     when {
+                        chatOpen -> TestChatScreen(state, viewModel, onBack = { chatOpen = false })
                         modelsProviderId != null -> ModelCatalogScreen(
                             providerId = modelsProviderId,
                             state = state,
                             viewModel = viewModel,
                             onBack = { modelsForProvider = null }
+                        )
+                        tab == Tab.AGENTS -> AgentenHomeScreen(
+                            state = state,
+                            onOpenChat = { chatOpen = true },
+                            onOpenProviders = { tab = Tab.PROVIDERS }
                         )
                         tab == Tab.PROVIDERS -> ProvidersScreen(
                             state = state,
@@ -83,7 +108,6 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                         )
                         tab == Tab.ROUTING -> RoutingSettingsScreen(state, viewModel)
                         tab == Tab.STATS -> StatsScreen(state)
-                        tab == Tab.CHAT -> TestChatScreen(state, viewModel)
                     }
                 }
             }
