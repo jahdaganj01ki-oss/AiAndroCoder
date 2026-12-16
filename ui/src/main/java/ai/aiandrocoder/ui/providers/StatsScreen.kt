@@ -1,18 +1,24 @@
 package ai.aiandrocoder.ui.providers
 
+import ai.aiandrocoder.ui.components.MonoChip
+import ai.aiandrocoder.ui.components.PanelCard
+import ai.aiandrocoder.ui.components.SectionHeader
+import ai.aiandrocoder.ui.components.StatusBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -23,80 +29,132 @@ fun StatsScreen(state: ProvidersUiState) {
     val now = remember { System.currentTimeMillis() }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.GERMANY) }
     val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY) }
+    val totalRequests = state.accountStates.values.sumOf { it.requestCount }
+    val totalErrors = state.accountStates.values.sumOf { it.errorCount }
+    val totalRateLimits = state.accountStates.values.sumOf { it.rateLimitCount }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Statistiken", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "Zähler pro Account aus dem Routing (persistiert) und das Request-Protokoll seit App-Start.",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Statistiken", style = MaterialTheme.typography.headlineSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MonoChip("$totalRequests Anfragen", highlighted = true)
+                    MonoChip("$totalErrors Fehler")
+                    MonoChip("$totalRateLimits Rate-Limits")
+                }
+                Text(
+                    "Zähler pro Account (persistiert) und das Request-Protokoll seit App-Start.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         state.config.providers.forEach { provider ->
             item {
-                Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
+                SectionHeader(provider.displayName)
             }
             items(provider.accounts, key = { it.id }) { account ->
                 val accountState = state.accountStates[account.id]
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(account.label, style = MaterialTheme.typography.bodyLarge)
-                        if (accountState == null || accountState.requestCount == 0L) {
-                            Text("Noch keine Anfragen.", style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            Text(
-                                "Anfragen ${accountState.requestCount} · Fehler ${accountState.errorCount} · Rate-Limits ${accountState.rateLimitCount}",
-                                style = MaterialTheme.typography.bodySmall
+                PanelCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(account.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        val (statusText, statusColor) = when {
+                            accountState?.isCircuitOpen(now) == true ->
+                                "Circuit offen" to MaterialTheme.colorScheme.error
+                            accountState?.isCoolingDown(now) == true ->
+                                "Cooldown" to MaterialTheme.colorScheme.error
+                            !account.enabled ->
+                                "Deaktiviert" to MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> "Bereit" to MaterialTheme.colorScheme.primary
+                        }
+                        StatusBadge(statusText, statusColor)
+                    }
+                    if (accountState == null || accountState.requestCount == 0L) {
+                        Text(
+                            "Noch keine Anfragen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MonoChip("${accountState.requestCount} Anfragen")
+                            MonoChip("${accountState.errorCount} Fehler")
+                            MonoChip("${accountState.rateLimitCount} Rate-Limits")
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MonoChip("Fehlerquote ${(accountState.recentErrorRate * 100).toInt()} %")
+                            MonoChip(
+                                "Ø Latenz " + if (accountState.recentAverageLatencyMs == Double.MAX_VALUE) "–"
+                                else "${accountState.recentAverageLatencyMs.toInt()} ms"
                             )
+                        }
+                        if (accountState.lastUsedMs > 0) {
                             Text(
-                                "Fehlerquote (letzte 20): ${(accountState.recentErrorRate * 100).toInt()} % · " +
-                                    "Ø Latenz: ${if (accountState.recentAverageLatencyMs == Double.MAX_VALUE) "–" else "${accountState.recentAverageLatencyMs.toInt()} ms"}",
-                                style = MaterialTheme.typography.bodySmall
+                                "Letzte Nutzung: ${dateFormat.format(Date(accountState.lastUsedMs))}",
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (accountState.lastUsedMs > 0) {
-                                Text(
-                                    "Letzte Nutzung: ${dateFormat.format(Date(accountState.lastUsedMs))}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            val status = when {
-                                accountState.isCircuitOpen(now) ->
-                                    "Circuit Breaker offen bis ${timeFormat.format(Date(accountState.circuitOpenUntilMs))}"
-                                accountState.isCoolingDown(now) ->
-                                    "Cooldown bis ${timeFormat.format(Date(accountState.cooldownUntilMs))}"
-                                !account.enabled -> "Deaktiviert"
-                                else -> "Bereit"
-                            }
-                            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        when {
+                            accountState.isCircuitOpen(now) -> Text(
+                                "Circuit Breaker offen bis ${timeFormat.format(Date(accountState.circuitOpenUntilMs))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            accountState.isCoolingDown(now) -> Text(
+                                "Cooldown bis ${timeFormat.format(Date(accountState.cooldownUntilMs))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
             }
         }
         item {
-            Text("Request-Protokoll", style = MaterialTheme.typography.titleMedium)
-            if (state.requestLog.isEmpty()) {
-                Text("Noch keine Anfragen in dieser Sitzung.", style = MaterialTheme.typography.bodySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionHeader("Request-Protokoll")
+                if (state.requestLog.isEmpty()) {
+                    Text(
+                        "Noch keine Anfragen in dieser Sitzung.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         items(state.requestLog.reversed()) { entry ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PanelCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "${timeFormat.format(Date(entry.timestampMs))} · ${entry.accountLabel} · ${entry.modelId}",
-                        style = MaterialTheme.typography.bodyMedium
+                        timeFormat.format(Date(entry.timestampMs)),
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    StatusBadge(
+                        if (entry.success) "OK · ${entry.latencyMs} ms" else "Fehler · ${entry.latencyMs} ms",
+                        if (entry.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    )
+                }
+                Text(
+                    "${entry.accountLabel} · ${entry.modelId}",
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                if (!entry.success) {
                     Text(
-                        if (entry.success) "OK · ${entry.latencyMs} ms" else "Fehler · ${entry.latencyMs} ms · ${entry.errorMessage ?: ""}",
+                        entry.errorMessage ?: "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (entry.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error
                     )
-                    entry.switchReason?.let {
-                        Text("Wechselgrund: $it", style = MaterialTheme.typography.bodySmall)
-                    }
+                }
+                entry.switchReason?.let {
+                    MonoChip("Wechsel: $it", highlighted = true)
                 }
             }
         }
