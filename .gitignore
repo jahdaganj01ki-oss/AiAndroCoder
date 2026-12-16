@@ -1,0 +1,27 @@
+# Gradle and Android build output
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local configuration and secrets (never commit these)
+local.properties
+*.keystore
+*.jks
+keystore.properties
+secrets.properties
+.env
+.env.*
+
+# IDE files
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+
+# OS files
+.DS_Store
+Thumbs.db
