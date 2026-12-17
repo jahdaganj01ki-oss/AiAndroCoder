@@ -230,52 +230,34 @@ class GitHubViewModel(private val deps: AppDependencies) : ViewModel() {
         }
     }
 
-    /** Pushes the project's files to a fresh agent/... work branch. */
+    /** Pushes the project's files directly onto the repo branch (no PR). */
     fun pushProject(record: ProjectRecord, onPushed: (ProjectRecord) -> Unit) {
         val fullName = record.repoFullName ?: return
         val branch = record.repoBranch ?: "main"
         val owner = fullName.substringBefore('/')
         val repo = fullName.substringAfter('/')
         viewModelScope.launch {
-            _state.update { it.copy(pushing = true, error = null, message = null, lastPrUrl = null) }
+            _state.update { it.copy(pushing = true, error = null, message = null) }
             val dir = deps.projectStore.projectDir(record.id)
             SnapshotManager(ProjectFiles(dir)).createSnapshot("Vor Push")
             val files = collectFiles(dir)
-            val suffix = record.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-') +
-                "-" + System.currentTimeMillis() / 1000
-            when (val result = deps.repoSync.pushProject(
-                owner, repo, branch, record.baseCommitSha, suffix,
+            when (val result = deps.repoSync.pushDirect(
+                owner, repo, branch, record.baseCommitSha,
                 "AiAndroCoder: ${record.name}", files
             )) {
                 is GitHubResult.Success -> {
-                    val updated = record.copy(lastPushBranch = result.value.branch)
+                    val updated = record.copy(
+                        baseCommitSha = result.value.commitSha,
+                        lastPushBranch = result.value.branch
+                    )
                     deps.projectStore.updateProject(updated)
                     _state.update {
                         it.copy(
                             pushing = false,
-                            message = "Gepusht auf Branch ${result.value.branch} (${result.value.fileCount} Dateien). $branch bleibt unverändert."
+                            message = "Direkt auf Branch $branch gepusht (${result.value.fileCount} Dateien)."
                         )
                     }
                     onPushed(updated)
-                }
-                is GitHubResult.Failure -> _state.update { it.copy(pushing = false, error = result.message) }
-            }
-        }
-    }
-
-    fun createPullRequest(record: ProjectRecord) {
-        val fullName = record.repoFullName ?: return
-        val head = record.lastPushBranch ?: return
-        val base = record.repoBranch ?: "main"
-        viewModelScope.launch {
-            _state.update { it.copy(pushing = true, error = null) }
-            when (val result = deps.githubApi.createPullRequest(
-                fullName.substringBefore('/'), fullName.substringAfter('/'),
-                "AiAndroCoder: ${record.name}", head, base,
-                "Erstellt mit AiAndroCoder aus dem Projekt ${record.name}."
-            )) {
-                is GitHubResult.Success -> _state.update {
-                    it.copy(pushing = false, lastPrUrl = result.value.url, message = "PR #${result.value.number} erstellt.")
                 }
                 is GitHubResult.Failure -> _state.update { it.copy(pushing = false, error = result.message) }
             }
