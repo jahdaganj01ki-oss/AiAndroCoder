@@ -3,7 +3,7 @@ package ai.aiandrocoder.agent
 import ai.aiandrocoder.core.llm.ToolCall
 import ai.aiandrocoder.core.llm.ToolDefinition
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,7 +49,7 @@ object AgentTools {
 
     fun isWriteTool(name: String): Boolean = name == "write_file" || name == "edit_file"
 
-    private fun schema(properties: JsonObject.() -> Unit, required: List<String>) = buildJsonObject {
+    private fun schema(properties: JsonObjectBuilder.() -> Unit, required: List<String>) = buildJsonObject {
         put("type", "object")
         putJsonObject("properties", properties)
         putJsonArray("required") { required.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
