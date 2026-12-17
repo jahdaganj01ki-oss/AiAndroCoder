@@ -1,6 +1,7 @@
 package ai.aiandrocoder.ui
 
 import ai.aiandrocoder.data.config.ConfigStore
+import ai.aiandrocoder.data.projects.ProjectStore
 import ai.aiandrocoder.data.secrets.SecretStore
 import ai.aiandrocoder.data.stats.AccountStatsStore
 import ai.aiandrocoder.providers.RoutingLlmClient
@@ -13,4 +14,5 @@ interface AppDependencies {
     val statsStore: AccountStatsStore
     val llmClient: LlmClient
     val routingClient: RoutingLlmClient
+    val projectStore: ProjectStore
 }
