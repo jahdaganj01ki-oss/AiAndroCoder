@@ -17,7 +17,10 @@ data class ProjectRecord(
     val stack: String = "compose",
     val autonomy: String = "BALANCED",
     val createdAt: Long = 0,
-    val updatedAt: Long = 0
+    val updatedAt: Long = 0,
+    /** Direct model choice for the agent; null means the coder alias decides. */
+    val modelProviderId: String? = null,
+    val modelId: String? = null
 )
 
 @Serializable
