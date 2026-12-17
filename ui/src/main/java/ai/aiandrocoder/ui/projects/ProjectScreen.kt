@@ -154,12 +154,6 @@ fun ProjectScreen(
                                 },
                                 enabled = !githubState.pushing && !state.running
                             ) { Text(if (githubState.pushing) "Pusht …" else "Auf GitHub pushen") }
-                            if (project.lastPushBranch != null) {
-                                OutlinedButton(
-                                    onClick = { githubViewModel.createPullRequest(project) },
-                                    enabled = !githubState.pushing
-                                ) { Text("PR erstellen") }
-                            }
                         }
                         githubState.message?.let { message ->
                             Spacer(Modifier.height(4.dp))
@@ -169,12 +163,8 @@ fun ProjectScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
-                        githubState.lastPrUrl?.let { url ->
-                            Spacer(Modifier.height(4.dp))
-                            TextButton(onClick = { uriHandler.openUri(url) }) { Text("PR auf GitHub öffnen") }
-                        }
                         Text(
-                            "Der Push geht auf einen neuen agent/…-Branch, ${project.repoBranch ?: "main"} bleibt unverändert.",
+                            "Der Push geht direkt auf den Branch ${project.repoBranch ?: "main"} (kein Pull Request). Hat sich das Repo auf GitHub seit dem Import geändert, stoppt der Push mit einer Konfliktmeldung.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
