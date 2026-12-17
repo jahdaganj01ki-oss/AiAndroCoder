@@ -188,6 +188,8 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
         _state.update {
             it.copy(items = it.items + SessionItem.UserItem(text), running = true)
         }
+        val modelProviderId = record.modelProviderId
+        val modelId = record.modelId
         runJob = viewModelScope.launch {
             val result = loop.run(
                 files = files,
@@ -213,8 +215,8 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
                     answer
                 },
                 onEvent = { event -> onAgentEvent(event) },
-                modelOverride = if (record.modelProviderId != null && record.modelId != null) {
-                    record.modelProviderId to record.modelId
+                modelOverride = if (modelProviderId != null && modelId != null) {
+                    modelProviderId to modelId
                 } else null
             )
             history = result.messages
