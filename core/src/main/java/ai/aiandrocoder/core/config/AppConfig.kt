@@ -17,7 +17,11 @@ data class AppConfig(
     val providers: List<ProviderConfig> = emptyList(),
     val aliases: Map<ModelAlias, AliasTarget> = emptyMap(),
     val aliasFallbackChain: List<ModelAlias> = listOf(ModelAlias.DEFAULT, ModelAlias.SMART, ModelAlias.FAST),
-    val routing: RoutingSettings = RoutingSettings()
+    val routing: RoutingSettings = RoutingSettings(),
+    /** GitHub login of the connected account; the token lives in the secret store. */
+    val githubLogin: String? = null,
+    /** Client ID of the user's GitHub OAuth app for the device flow (not a secret). */
+    val githubClientId: String = ""
 ) {
     fun provider(id: String): ProviderConfig? = providers.firstOrNull { it.id == id }
 
