@@ -3,6 +3,7 @@ package ai.aiandrocoder.github
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -89,6 +90,55 @@ class GitHubApi(
         message: String,
         files: List<RepoFile>
     ): GitHubResult<PushResult> = request { token ->
+        val commitSha = when (val commit = createCommitSha(token, owner, repo, baseSha, message, files)) {
+            is GitHubResult.Success -> commit.value
+            is GitHubResult.Failure -> return@request commit
+        }
+        val branch = "agent/$branchSuffix"
+        val refResponse = httpClient.post("$apiBaseUrl/repos/$owner/$repo/git/refs") {
+            auth(token)
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(CreateRefWire("refs/heads/$branch", commitSha)))
+        }
+        if (!refResponse.status.isSuccess()) return@request failure(refResponse)
+        GitHubResult.Success(PushResult(branch, commitSha, files.size))
+    }
+
+    /**
+     * Pushes [files] as one commit directly onto [branch] (no pull request):
+     * the branch ref moves to the new commit whose parent is [baseSha].
+     * The ref update is not forced, so a moved remote branch fails safely.
+     */
+    suspend fun pushToBranch(
+        owner: String,
+        repo: String,
+        branch: String,
+        baseSha: String,
+        message: String,
+        files: List<RepoFile>
+    ): GitHubResult<PushResult> = request { token ->
+        val commitSha = when (val commit = createCommitSha(token, owner, repo, baseSha, message, files)) {
+            is GitHubResult.Success -> commit.value
+            is GitHubResult.Failure -> return@request commit
+        }
+        val refResponse = httpClient.patch("$apiBaseUrl/repos/$owner/$repo/git/refs/heads/$branch") {
+            auth(token)
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(UpdateRefWire(commitSha)))
+        }
+        if (!refResponse.status.isSuccess()) return@request failure(refResponse)
+        GitHubResult.Success(PushResult(branch, commitSha, files.size))
+    }
+
+    /** Uploads blobs and a tree, then creates the commit on top of [baseSha]. */
+    private suspend fun createCommitSha(
+        token: String,
+        owner: String,
+        repo: String,
+        baseSha: String,
+        message: String,
+        files: List<RepoFile>
+    ): GitHubResult<String> {
         val entries = mutableListOf<TreeEntryWire>()
         for (file in files) {
             val blobResponse = httpClient.post("$apiBaseUrl/repos/$owner/$repo/git/blobs") {
@@ -100,7 +150,7 @@ class GitHubApi(
                     )
                 )
             }
-            if (!blobResponse.status.isSuccess()) return@request failure(blobResponse)
+            if (!blobResponse.status.isSuccess()) return failure(blobResponse)
             val blobSha = json.decodeFromString<ShaWire>(blobResponse.bodyAsText()).sha
             entries += TreeEntryWire(path = file.path, sha = blobSha)
         }
@@ -109,7 +159,7 @@ class GitHubApi(
             contentType(ContentType.Application.Json)
             setBody(json.encodeToString(CreateTreeWire(entries)))
         }
-        if (!treeResponse.status.isSuccess()) return@request failure(treeResponse)
+        if (!treeResponse.status.isSuccess()) return failure(treeResponse)
         val treeSha = json.decodeFromString<ShaWire>(treeResponse.bodyAsText()).sha
 
         val commitResponse = httpClient.post("$apiBaseUrl/repos/$owner/$repo/git/commits") {
@@ -117,17 +167,8 @@ class GitHubApi(
             contentType(ContentType.Application.Json)
             setBody(json.encodeToString(CreateCommitWire(message, treeSha, listOf(baseSha))))
         }
-        if (!commitResponse.status.isSuccess()) return@request failure(commitResponse)
-        val commitSha = json.decodeFromString<ShaWire>(commitResponse.bodyAsText()).sha
-
-        val branch = "agent/$branchSuffix"
-        val refResponse = httpClient.post("$apiBaseUrl/repos/$owner/$repo/git/refs") {
-            auth(token)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateRefWire("refs/heads/$branch", commitSha)))
-        }
-        if (!refResponse.status.isSuccess()) return@request failure(refResponse)
-        GitHubResult.Success(PushResult(branch, commitSha, files.size))
+        if (!commitResponse.status.isSuccess()) return failure(commitResponse)
+        return GitHubResult.Success(json.decodeFromString<ShaWire>(commitResponse.bodyAsText()).sha)
     }
 
     suspend fun createPullRequest(
