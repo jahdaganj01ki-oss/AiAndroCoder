@@ -1,6 +1,8 @@
 package ai.aiandrocoder.ui
 
-import ai.aiandrocoder.ui.providers.AgentenHomeScreen
+import ai.aiandrocoder.ui.projects.ProjectScreen
+import ai.aiandrocoder.ui.projects.ProjectViewModel
+import ai.aiandrocoder.ui.projects.ProjectsScreen
 import ai.aiandrocoder.ui.providers.ModelCatalogScreen
 import ai.aiandrocoder.ui.providers.OnboardingScreen
 import ai.aiandrocoder.ui.providers.ProvidersScreen
@@ -50,6 +52,8 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun AiAndroCoderRoot(dependencies: AppDependencies) {
     val viewModel = remember { ProvidersViewModel(dependencies) }
     val state by viewModel.state.collectAsState()
+    val projectViewModel = remember { ProjectViewModel(dependencies) }
+    val projectState by projectViewModel.state.collectAsState()
     var tab by remember { mutableStateOf(Tab.AGENTS) }
     var modelsForProvider by remember { mutableStateOf<String?>(null) }
     var chatOpen by remember { mutableStateOf(false) }
@@ -96,9 +100,14 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                             viewModel = viewModel,
                             onBack = { modelsForProvider = null }
                         )
-                        tab == Tab.AGENTS -> AgentenHomeScreen(
-                            state = state,
-                            onOpenChat = { chatOpen = true },
+                        tab == Tab.AGENTS && projectState.selected != null -> ProjectScreen(
+                            state = projectState,
+                            viewModel = projectViewModel
+                        )
+                        tab == Tab.AGENTS -> ProjectsScreen(
+                            state = projectState,
+                            viewModel = projectViewModel,
+                            onOpenTestChat = { chatOpen = true },
                             onOpenProviders = { tab = Tab.PROVIDERS }
                         )
                         tab == Tab.PROVIDERS -> ProvidersScreen(
