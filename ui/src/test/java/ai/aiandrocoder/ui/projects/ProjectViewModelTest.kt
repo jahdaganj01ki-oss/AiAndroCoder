@@ -82,7 +82,12 @@ class ProjectViewModelTest {
         }
 
         override suspend fun listModels(provider: ProviderConfig, account: AccountConfig): LlmResult<List<ModelInfo>> =
-            LlmResult.Success(emptyList())
+            LlmResult.Success(
+                listOf(
+                    ModelInfo(id = "z-ai/glm-5.3:free", supportsTools = true, isFree = true),
+                    ModelInfo(id = "paid/model", supportsTools = false, isFree = false)
+                )
+            )
 
         override suspend fun testConnection(provider: ProviderConfig, account: AccountConfig): ConnectionTestResult =
             ConnectionTestResult(success = true, latencyMs = 1)
@@ -156,5 +161,23 @@ class ProjectViewModelTest {
         viewModel.undo()
         state = awaitState { !it.files.contains("Todo.kt") && it.files.contains("settings.gradle.kts") }
         assertTrue(state.files.contains("settings.gradle.kts"))
+    }
+
+    @Test
+    fun `model selection loads grouped models and persists choice`() = runBlocking {
+        viewModel.createProject("TodoTest")
+        awaitState { it.files.contains("settings.gradle.kts") }
+        viewModel.loadModels()
+        var state = awaitState { it.modelsByProvider["p1"]?.size == 2 }
+        assertEquals("OpenRouter", state.providerNames["p1"])
+        assertTrue(state.modelsByProvider["p1"]!!.first().isFree)
+
+        viewModel.setModel("p1", "z-ai/glm-5.3:free")
+        state = awaitState { it.selected?.modelId == "z-ai/glm-5.3:free" }
+        assertEquals("p1", state.selected?.modelProviderId)
+
+        viewModel.setModel(null, null)
+        state = awaitState { it.selected?.modelId == null }
+        assertEquals(null, state.selected?.modelProviderId)
     }
 }
