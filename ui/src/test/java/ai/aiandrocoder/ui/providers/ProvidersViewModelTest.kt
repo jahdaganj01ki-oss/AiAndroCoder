@@ -14,7 +14,10 @@ import ai.aiandrocoder.core.llm.LlmResult
 import ai.aiandrocoder.core.llm.ModelInfo
 import ai.aiandrocoder.core.routing.AccountState
 import ai.aiandrocoder.data.config.ConfigStore
+import ai.aiandrocoder.data.projects.FileProjectStore
+import ai.aiandrocoder.data.projects.ProjectStore
 import ai.aiandrocoder.data.secrets.SecretStore
+import java.nio.file.Files
 import ai.aiandrocoder.data.stats.AccountStatsStore
 import ai.aiandrocoder.providers.RoutingLlmClient
 import ai.aiandrocoder.ui.AppDependencies
@@ -102,6 +105,7 @@ class ProvidersViewModelTest {
             override val statsStore: AccountStatsStore = FakeStatsStore()
             override val llmClient: LlmClient = fakeClient
             override val routingClient: RoutingLlmClient = RoutingLlmClient(fakeClient, clock = { 1_000L }, sleeper = { })
+            override val projectStore: ProjectStore = FileProjectStore(Files.createTempDirectory("vm-test").toFile())
         }
         viewModel = ProvidersViewModel(deps)
     }
