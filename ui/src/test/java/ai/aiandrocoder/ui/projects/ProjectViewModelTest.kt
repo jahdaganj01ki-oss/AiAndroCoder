@@ -21,6 +21,7 @@ import ai.aiandrocoder.data.secrets.SecretStore
 import ai.aiandrocoder.data.stats.AccountStatsStore
 import ai.aiandrocoder.providers.RoutingLlmClient
 import ai.aiandrocoder.ui.AppDependencies
+import io.ktor.client.engine.mock.respond
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
