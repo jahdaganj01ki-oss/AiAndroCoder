@@ -101,6 +101,33 @@ class GitHubApiTest {
     }
 
     @Test
+    fun `direct push updates the branch ref`() = runTest {
+        val methods = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            methods += request.method.value + " " + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/git/blobs") ->
+                    respond("""{"sha":"blob1"}""", HttpStatusCode.Created, jsonHeaders)
+                request.url.encodedPath.endsWith("/git/trees") ->
+                    respond("""{"sha":"tree1"}""", HttpStatusCode.Created, jsonHeaders)
+                request.url.encodedPath.endsWith("/git/commits") ->
+                    respond("""{"sha":"commit1"}""", HttpStatusCode.Created, jsonHeaders)
+                request.url.encodedPath.endsWith("/git/refs/heads/main") ->
+                    respond("""{"ref":"refs/heads/main","object":{"sha":"commit1"}}""", HttpStatusCode.OK, jsonHeaders)
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+            }
+        }
+        val result = apiWith(engine).pushToBranch(
+            "david", "app", "main", "base1", "Agent-Lauf",
+            listOf(RepoFile("Main.kt", "code".toByteArray()))
+        )
+        val push = (result as GitHubResult.Success).value
+        assertEquals("main", push.branch)
+        assertEquals("commit1", push.commitSha)
+        assertTrue(methods.any { it.startsWith("PATCH") && it.endsWith("/git/refs/heads/main") })
+    }
+
+    @Test
     fun `sync stops on foreign remote sha`() = runTest {
         val engine = MockEngine {
             respond(
