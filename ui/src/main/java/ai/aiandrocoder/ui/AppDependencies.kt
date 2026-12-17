@@ -15,4 +15,9 @@ interface AppDependencies {
     val llmClient: LlmClient
     val routingClient: RoutingLlmClient
     val projectStore: ProjectStore
+    val githubApi: ai.aiandrocoder.github.GitHubApi
+    val repoSync: ai.aiandrocoder.github.RepoSync
 }
+
+/** Secret-store key of the GitHub token (PAT or OAuth token). */
+const val GITHUB_TOKEN_REF: String = "github_token"
