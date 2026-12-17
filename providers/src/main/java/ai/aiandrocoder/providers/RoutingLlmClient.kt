@@ -57,7 +57,9 @@ class RoutingLlmClient(
         alias: ModelAlias,
         messages: List<ChatMessage>,
         temperature: Double? = null,
-        maxTokens: Int? = null
+        maxTokens: Int? = null,
+                tools: List<ai.aiandrocoder.core.llm.ToolDefinition> = emptyList(),
+                toolChoice: String? = null
     ): LlmResult<RoutedChatResponse> {
         var lastError: ProviderError = ProviderError.Unknown("No provider configured for alias $alias")
         for (candidateAlias in config.aliasChain(alias)) {
@@ -78,7 +80,7 @@ class RoutingLlmClient(
                 roundRobinCursors[provider.id] = selection.nextRoundRobinCursor
                 val account = selection.account ?: break
                 triedAccounts += account.id
-                val request = ChatRequest(model = target.modelId, messages = messages, temperature = temperature, maxTokens = maxTokens)
+                val request = ChatRequest(model = target.modelId, messages = messages, temperature = temperature, maxTokens = maxTokens, tools = tools, toolChoice = toolChoice)
                 var attempt = 0
                 while (true) {
                     val startedAt = clock()
