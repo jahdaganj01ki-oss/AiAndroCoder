@@ -157,6 +157,9 @@ fun OnboardingScreen(state: ProvidersUiState, viewModel: ProvidersViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                state.actionError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
                 Button(
                     onClick = {
                         provider?.let { viewModel.addAccount(it.id, label, apiKey) }
