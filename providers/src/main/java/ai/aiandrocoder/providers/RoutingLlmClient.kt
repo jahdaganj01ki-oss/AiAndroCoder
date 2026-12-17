@@ -52,6 +52,33 @@ class RoutingLlmClient(
         states.putAll(restored)
     }
 
+    /**
+     * Chats with one concrete provider/model (the per-project model choice),
+     * reusing the alias machinery: account selection, retries and failover
+     * across that provider's accounts work exactly as for an alias target.
+     */
+    suspend fun chatToModel(
+        config: AppConfig,
+        providerId: String,
+        modelId: String,
+        messages: List<ChatMessage>,
+        temperature: Double? = null,
+        maxTokens: Int? = null,
+        tools: List<ai.aiandrocoder.core.llm.ToolDefinition> = emptyList(),
+        toolChoice: String? = null
+    ): LlmResult<RoutedChatResponse> {
+        val directConfig = config.copy(
+            aliases = mapOf(
+                ModelAlias.CODER to ai.aiandrocoder.core.config.AliasTarget(
+                    providerId = providerId,
+                    modelId = modelId
+                )
+            ),
+            aliasFallbackChain = listOf(ModelAlias.CODER)
+        )
+        return chat(directConfig, ModelAlias.CODER, messages, temperature, maxTokens, tools, toolChoice)
+    }
+
     suspend fun chat(
         config: AppConfig,
         alias: ModelAlias,
