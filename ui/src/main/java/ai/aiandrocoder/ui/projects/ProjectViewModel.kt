@@ -14,6 +14,8 @@ import ai.aiandrocoder.agent.SnapshotManager
 import ai.aiandrocoder.core.config.AppConfig
 import ai.aiandrocoder.core.llm.ChatMessage
 import ai.aiandrocoder.core.llm.ChatRole
+import ai.aiandrocoder.core.llm.LlmResult
+import ai.aiandrocoder.core.llm.ModelInfo
 import ai.aiandrocoder.data.projects.ProjectRecord
 import ai.aiandrocoder.ui.AppDependencies
 import androidx.lifecycle.ViewModel
@@ -54,7 +56,12 @@ data class ProjectUiState(
     val openFilePath: String? = null,
     val openFileDiff: List<DiffLine> = emptyList(),
     val canUndo: Boolean = false,
-    val loaded: Boolean = false
+    val loaded: Boolean = false,
+    /** Provider display names for grouping, keyed by provider id. */
+    val providerNames: Map<String, String> = emptyMap(),
+    val modelsByProvider: Map<String, List<ModelInfo>> = emptyMap(),
+    val loadingModels: Boolean = false,
+    val modelsError: String? = null
 )
 
 class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
@@ -70,7 +77,12 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            deps.configRepository.config.collect { config = it }
+            deps.configRepository.config.collect {
+                config = it
+                _state.update { state ->
+                    state.copy(providerNames = it.providers.associate { p -> p.id to p.displayName })
+                }
+            }
         }
         viewModelScope.launch {
             _state.update { it.copy(projects = deps.projectStore.listProjects(), loaded = true) }
@@ -123,6 +135,42 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
         _state.update { it.copy(mode = mode) }
     }
 
+    /** Loads the model catalog of every provider with an enabled account. */
+    fun loadModels() {
+        if (_state.value.loadingModels) return
+        viewModelScope.launch {
+            _state.update { it.copy(loadingModels = true, modelsError = null) }
+            val byProvider = mutableMapOf<String, List<ModelInfo>>()
+            var firstError: String? = null
+            for (provider in config.providers) {
+                val account = provider.enabledAccounts().firstOrNull() ?: continue
+                when (val result = deps.llmClient.listModels(provider, account)) {
+                    is LlmResult.Success -> byProvider[provider.id] = result.value
+                    is LlmResult.Failure -> if (firstError == null) {
+                        firstError = "${provider.displayName}: ${result.error.message}"
+                    }
+                }
+            }
+            _state.update {
+                it.copy(
+                    modelsByProvider = byProvider,
+                    loadingModels = false,
+                    modelsError = firstError
+                )
+            }
+        }
+    }
+
+    /** Sets the project's direct model; null/null returns to the coder alias. */
+    fun setModel(providerId: String?, modelId: String?) {
+        val record = _state.value.selected ?: return
+        viewModelScope.launch {
+            val updated = record.copy(modelProviderId = providerId, modelId = modelId)
+            deps.projectStore.updateProject(updated)
+            _state.update { it.copy(selected = updated) }
+        }
+    }
+
     fun setAutonomy(level: AutonomyLevel) {
         val record = _state.value.selected ?: return
         viewModelScope.launch {
@@ -164,7 +212,10 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
                     _state.update { it.copy(pendingQuestion = null) }
                     answer
                 },
-                onEvent = { event -> onAgentEvent(event) }
+                onEvent = { event -> onAgentEvent(event) },
+                modelOverride = if (record.modelProviderId != null && record.modelId != null) {
+                    record.modelProviderId to record.modelId
+                } else null
             )
             history = result.messages
             deps.projectStore.saveSession(record.id, history)
