@@ -43,7 +43,9 @@ class AgentLoop(
         autonomy: AutonomyLevel,
         approve: suspend (ApprovalRequest) -> Boolean,
         askUser: suspend (String) -> String,
-        onEvent: (AgentEvent) -> Unit
+        onEvent: (AgentEvent) -> Unit,
+        /** Direct provider/model choice of the project; null uses the alias. */
+        modelOverride: Pair<String, String>? = null
     ): AgentRunResult {
         val snapshots = SnapshotManager(files)
         val executor = ToolExecutor(files, mode, autonomy, approve, askUser)
@@ -58,13 +60,24 @@ class AgentLoop(
         var iteration = 0
         while (iteration < maxIterations) {
             iteration++
-            val result = routingClient.chat(
-                config = configProvider(),
-                alias = alias,
-                messages = messages,
-                tools = definitions,
-                toolChoice = "auto"
-            )
+            val result = if (modelOverride != null) {
+                routingClient.chatToModel(
+                    config = configProvider(),
+                    providerId = modelOverride.first,
+                    modelId = modelOverride.second,
+                    messages = messages,
+                    tools = definitions,
+                    toolChoice = "auto"
+                )
+            } else {
+                routingClient.chat(
+                    config = configProvider(),
+                    alias = alias,
+                    messages = messages,
+                    tools = definitions,
+                    toolChoice = "auto"
+                )
+            }
             when (result) {
                 is LlmResult.Failure -> {
                     onEvent(AgentEvent.Failed(result.error.message))
