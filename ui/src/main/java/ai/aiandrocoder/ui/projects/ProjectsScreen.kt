@@ -42,7 +42,8 @@ fun ProjectsScreen(
     state: ProjectUiState,
     viewModel: ProjectViewModel,
     onOpenTestChat: () -> Unit,
-    onOpenProviders: () -> Unit
+    onOpenProviders: () -> Unit,
+    onOpenGitHub: () -> Unit
 ) {
     var showNewProject by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
@@ -56,7 +57,7 @@ fun ProjectsScreen(
             Spacer(Modifier.height(16.dp))
             Text("Agenten", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Lokale Projekte auf diesem Gerät. Der Agent schreibt nur in das jeweilige Projekt.",
+                "Starte ein neues lokales Projekt oder arbeite an einem vorhandenen GitHub-Repo weiter. Der Agent schreibt nur in das jeweilige Projekt.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -65,9 +66,13 @@ fun ProjectsScreen(
                 Button(onClick = { showNewProject = true }, modifier = Modifier.weight(1f)) {
                     Text("Neues Projekt")
                 }
-                OutlinedButton(onClick = onOpenTestChat, modifier = Modifier.weight(1f)) {
-                    Text("Test-Session")
+                OutlinedButton(onClick = onOpenGitHub, modifier = Modifier.weight(1f)) {
+                    Text("GitHub-Repo öffnen")
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onOpenTestChat, modifier = Modifier.fillMaxWidth()) {
+                Text("Test-Session")
             }
             Spacer(Modifier.height(16.dp))
             SectionHeader("Projekte")
@@ -101,6 +106,7 @@ fun ProjectsScreen(
                         )
                     }
                     MonoChip("Compose")
+                    project.repoFullName?.let { MonoChip(it) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
