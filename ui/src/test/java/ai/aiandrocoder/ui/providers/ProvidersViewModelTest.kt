@@ -108,7 +108,7 @@ class ProvidersViewModelTest {
             override val projectStore: ProjectStore = FileProjectStore(Files.createTempDirectory("vm-test").toFile())
             override val githubApi: ai.aiandrocoder.github.GitHubApi = ai.aiandrocoder.github.GitHubApi(
                 io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine {
-                    io.ktor.client.engine.mock.respond("{}", io.ktor.http.HttpStatusCode.OK)
+                    respond("{}", io.ktor.http.HttpStatusCode.OK)
                 }),
                 tokenProvider = { null }
             )
