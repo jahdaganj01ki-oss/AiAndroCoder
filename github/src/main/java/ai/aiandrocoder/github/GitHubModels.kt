@@ -90,6 +90,9 @@ internal data class CreateCommitWire(val message: String, val tree: String, val 
 internal data class CreateRefWire(val ref: String, val sha: String)
 
 @Serializable
+internal data class UpdateRefWire(val sha: String, val force: Boolean = false)
+
+@Serializable
 internal data class CreatePullWire(val title: String, val head: String, val base: String, val body: String = "")
 
 @Serializable
