@@ -3,8 +3,10 @@ package ai.aiandrocoder
 import android.content.Context
 import ai.aiandrocoder.core.llm.ApiKeyProvider
 import ai.aiandrocoder.data.config.ConfigRepository
+import ai.aiandrocoder.data.projects.FileProjectStore
 import ai.aiandrocoder.data.secrets.KeystoreSecretStore
 import ai.aiandrocoder.data.stats.StatsStore
+import java.io.File
 import ai.aiandrocoder.providers.OpenAiCompatibleClient
 import ai.aiandrocoder.providers.RoutingLlmClient
 import ai.aiandrocoder.ui.AppDependencies
@@ -18,6 +20,7 @@ class AppContainer(context: Context) : AppDependencies {
     override val configRepository = ConfigRepository(context)
     override val secretStore = KeystoreSecretStore(context)
     override val statsStore = StatsStore(context)
+    override val projectStore = FileProjectStore(File(context.filesDir, "projects"))
 
     private val httpClient = HttpClient(OkHttp) {
         install(HttpTimeout) {
