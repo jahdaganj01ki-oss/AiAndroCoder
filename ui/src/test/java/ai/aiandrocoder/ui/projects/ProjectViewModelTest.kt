@@ -134,7 +134,7 @@ class ProjectViewModelTest {
             override val projectStore: ProjectStore = store
             override val githubApi: ai.aiandrocoder.github.GitHubApi = ai.aiandrocoder.github.GitHubApi(
                 io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine {
-                    io.ktor.client.engine.mock.respond("{}", io.ktor.http.HttpStatusCode.OK)
+                    respond("{}", io.ktor.http.HttpStatusCode.OK)
                 }),
                 tokenProvider = { null }
             )
