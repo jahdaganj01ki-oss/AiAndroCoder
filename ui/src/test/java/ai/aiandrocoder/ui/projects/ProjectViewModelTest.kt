@@ -132,6 +132,13 @@ class ProjectViewModelTest {
             override val llmClient: LlmClient = fakeClient
             override val routingClient: RoutingLlmClient = RoutingLlmClient(fakeClient, clock = { 1_000L }, sleeper = { })
             override val projectStore: ProjectStore = store
+            override val githubApi: ai.aiandrocoder.github.GitHubApi = ai.aiandrocoder.github.GitHubApi(
+                io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine {
+                    io.ktor.client.engine.mock.respond("{}", io.ktor.http.HttpStatusCode.OK)
+                }),
+                tokenProvider = { null }
+            )
+            override val repoSync: ai.aiandrocoder.github.RepoSync = ai.aiandrocoder.github.RepoSync(githubApi)
         }
         viewModel = ProjectViewModel(deps)
     }
