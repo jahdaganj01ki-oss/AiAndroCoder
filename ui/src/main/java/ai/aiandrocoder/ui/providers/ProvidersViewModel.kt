@@ -45,7 +45,8 @@ data class ProvidersUiState(
     val chatHistory: List<ChatExchange> = emptyList(),
     val chatBusy: Boolean = false,
     val requestLog: List<RequestLogEntry> = emptyList(),
-    val loaded: Boolean = false
+    val loaded: Boolean = false,
+    val actionError: String? = null
 ) {
     val onboardingNeeded: Boolean
         get() = loaded && config.providers.none { it.accounts.isNotEmpty() }
@@ -97,7 +98,15 @@ class ProvidersViewModel(private val deps: AppDependencies) : ViewModel() {
         viewModelScope.launch {
             val accountId = UUID.randomUUID().toString()
             val ref = "secret-$accountId"
-            deps.secretStore.put(ref, apiKey.trim())
+            // A storage failure must surface as an error, never crash the app.
+            val stored = runCatching { deps.secretStore.put(ref, apiKey.trim()) }
+            if (stored.isFailure) {
+                _state.update {
+                    it.copy(actionError = "API-Key konnte nicht gespeichert werden: ${stored.exceptionOrNull()?.message ?: "unbekannter Fehler"}")
+                }
+                return@launch
+            }
+            _state.update { it.copy(actionError = null) }
             deps.configRepository.update { config ->
                 config.copy(
                     providers = config.providers.map { provider ->
