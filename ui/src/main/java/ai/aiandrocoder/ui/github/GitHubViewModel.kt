@@ -195,7 +195,7 @@ class GitHubViewModel(private val deps: AppDependencies) : ViewModel() {
     fun importRepo(repo: GitHubRepo, onImported: (ProjectRecord) -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(importingRepo = repo.fullName, error = null, message = null) }
-            val record = deps.projectStore.createProject(repo.name)
+            val record = deps.projectStore.createProject(repo.name, "compose", "BALANCED")
             val dir = deps.projectStore.projectDir(record.id)
             val baseSha = when (val sha = deps.githubApi.getBranchSha(repo.owner, repo.name, repo.defaultBranch)) {
                 is GitHubResult.Success -> sha.value
@@ -239,7 +239,7 @@ class GitHubViewModel(private val deps: AppDependencies) : ViewModel() {
         viewModelScope.launch {
             _state.update { it.copy(pushing = true, error = null, message = null, lastPrUrl = null) }
             val dir = deps.projectStore.projectDir(record.id)
-            SnapshotManager(dir).createSnapshot("Vor Push")
+            SnapshotManager(ProjectFiles(dir)).createSnapshot("Vor Push")
             val files = collectFiles(dir)
             val suffix = record.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-') +
                 "-" + System.currentTimeMillis() / 1000
