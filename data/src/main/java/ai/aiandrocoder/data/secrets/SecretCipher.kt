@@ -1,6 +1,5 @@
 package ai.aiandrocoder.data.secrets
 
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -12,15 +11,18 @@ import javax.crypto.spec.GCMParameterSpec
  * Stored format: Base64(12-byte IV || ciphertext+tag).
  */
 object SecretCipher {
-
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_LENGTH = 12
     private const val TAG_LENGTH_BITS = 128
 
     fun encrypt(key: SecretKey, plaintext: String): String {
-        val iv = ByteArray(IV_LENGTH).also { SecureRandom().nextBytes(it) }
+        // AndroidKeyStore GCM keys require randomized encryption: the cipher
+        // must generate the IV itself; a caller-provided IV throws
+        // InvalidAlgorithmParameterException on device (JVM keys allow it,
+        // which is why unit tests alone cannot catch this).
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_LENGTH_BITS, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = cipher.iv
         val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         return Base64.getEncoder().encodeToString(iv + ciphertext)
     }
