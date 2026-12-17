@@ -131,6 +131,19 @@ class ProjectViewModel(private val deps: AppDependencies) : ViewModel() {
         _state.update { it.copy(selected = null, items = emptyList(), openFilePath = null) }
     }
 
+    /** Reloads the project list (e.g. after a GitHub import). */
+    fun reloadProjects() {
+        viewModelScope.launch {
+            _state.update { it.copy(projects = deps.projectStore.listProjects()) }
+        }
+    }
+
+    /** Adopts an externally updated record (e.g. after a push). */
+    fun refreshSelected(record: ProjectRecord) {
+        _state.update { it.copy(selected = record) }
+        reloadProjects()
+    }
+
     fun setMode(mode: AgentMode) {
         _state.update { it.copy(mode = mode) }
     }
