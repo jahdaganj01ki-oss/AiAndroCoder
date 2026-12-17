@@ -4,6 +4,7 @@ import ai.aiandrocoder.core.config.AccountConfig
 import ai.aiandrocoder.core.config.ProviderConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 enum class ChatRole {
@@ -14,9 +15,29 @@ enum class ChatRole {
 }
 
 @Serializable
+data class ToolDefinition(
+    val name: String,
+    val description: String,
+    /** JSON-Schema object describing the tool arguments. */
+    val parameters: JsonElement
+)
+
+@Serializable
+data class ToolCall(
+    val id: String,
+    val name: String,
+    /** Raw JSON object string with the arguments, exactly as the model sent it. */
+    val argumentsJson: String
+)
+
+@Serializable
 data class ChatMessage(
     val role: ChatRole,
-    val content: String
+    val content: String = "",
+    /** Tool calls requested by the assistant (role ASSISTANT only). */
+    val toolCalls: List<ToolCall> = emptyList(),
+    /** Id of the [ToolCall] this message answers (role TOOL only). */
+    val toolCallId: String? = null
 )
 
 @Serializable
@@ -24,7 +45,10 @@ data class ChatRequest(
     val model: String,
     val messages: List<ChatMessage>,
     val temperature: Double? = null,
-    @SerialName("max_tokens") val maxTokens: Int? = null
+    @SerialName("max_tokens") val maxTokens: Int? = null,
+    val tools: List<ToolDefinition> = emptyList(),
+    /** "auto" or "none"; null lets the provider decide. */
+    val toolChoice: String? = null
 )
 
 @Serializable
@@ -37,15 +61,27 @@ data class TokenUsage(
 data class ChatResponse(
     val content: String,
     val model: String,
-    val usage: TokenUsage? = null
-)
+    val usage: TokenUsage? = null,
+    val toolCalls: List<ToolCall> = emptyList(),
+    val finishReason: String? = null
+) {
+    /** A tool answer often has empty text; it is still a successful response. */
+    val hasToolCalls: Boolean get() = toolCalls.isNotEmpty()
+}
 
 data class ModelInfo(
     val id: String,
     val contextLength: Int? = null,
     val supportsTools: Boolean? = null,
     val isFree: Boolean = false
-)
+) {
+    /**
+     * Some providers (NVIDIA NIM) do not report supported parameters, so
+     * [supportsTools] stays null there. Unknown means "try it", only an
+     * explicit false rules a model out for tool-calling modes.
+     */
+    val canUseTools: Boolean get() = supportsTools != false
+}
 
 data class ConnectionTestResult(
     val success: Boolean,
