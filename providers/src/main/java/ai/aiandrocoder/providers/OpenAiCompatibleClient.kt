@@ -11,6 +11,7 @@ import ai.aiandrocoder.core.llm.LlmResult
 import ai.aiandrocoder.core.llm.ModelInfo
 import ai.aiandrocoder.core.llm.ProviderError
 import ai.aiandrocoder.core.llm.TokenUsage
+import ai.aiandrocoder.core.llm.ToolCall
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.get
@@ -27,6 +28,7 @@ import java.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /**
  * OpenAI-compatible chat client used for NVIDIA NIM, OpenRouter, Kilo Gateway
@@ -52,15 +54,25 @@ class OpenAiCompatibleClient(
             val response = httpClient.post("${provider.baseUrl.trimEnd('/')}/chat/completions") {
                 header(HttpHeaders.Authorization, "Bearer $apiKey")
                 contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(ChatRequest.serializer(), request))
+                setBody(json.encodeToString(ChatRequestWire.serializer(), request.toWire()))
             }
             if (!response.status.isSuccess()) return LlmResult.Failure(httpError(response))
             val payload = json.decodeFromString<ChatCompletionResponse>(response.bodyAsText())
-            val content = payload.choices.firstOrNull()?.message?.content
-            if (content.isNullOrBlank()) {
+            val choice = payload.choices.firstOrNull()
+            val content = choice?.message?.content.orEmpty()
+            val toolCalls = choice?.message?.toolCalls.orEmpty().mapNotNull { it.toToolCall() }
+            if (content.isBlank() && toolCalls.isEmpty()) {
                 LlmResult.Failure(ProviderError.EmptyResponse())
             } else {
-                LlmResult.Success(ChatResponse(content = content, model = payload.model ?: request.model, usage = payload.usage))
+                LlmResult.Success(
+                    ChatResponse(
+                        content = content,
+                        model = payload.model ?: request.model,
+                        usage = payload.usage,
+                        toolCalls = toolCalls,
+                        finishReason = choice?.finishReason
+                    )
+                )
             }
         } catch (e: HttpRequestTimeoutException) {
             LlmResult.Failure(ProviderError.Timeout(e.message ?: "Request timed out"))
@@ -121,6 +133,71 @@ class OpenAiCompatibleClient(
         return ProviderError.HttpError(response.status.value, message, retryAfterMs)
     }
 
+    private fun ChatRequest.toWire(): ChatRequestWire = ChatRequestWire(
+        model = model,
+        messages = messages.map { message ->
+            MessageWire(
+                role = when (message.role) {
+                    ai.aiandrocoder.core.llm.ChatRole.SYSTEM -> "system"
+                    ai.aiandrocoder.core.llm.ChatRole.USER -> "user"
+                    ai.aiandrocoder.core.llm.ChatRole.ASSISTANT -> "assistant"
+                    ai.aiandrocoder.core.llm.ChatRole.TOOL -> "tool"
+                },
+                content = message.content.ifBlank { null },
+                toolCalls = message.toolCalls.map { call ->
+                    ToolCallWire(id = call.id, function = FunctionCallWire(call.name, call.argumentsJson))
+                }.ifEmpty { null },
+                toolCallId = message.toolCallId
+            )
+        },
+        temperature = temperature,
+        maxTokens = maxTokens,
+        tools = tools.map { tool ->
+            ToolWire(function = FunctionWire(tool.name, tool.description, tool.parameters))
+        }.ifEmpty { null },
+        toolChoice = toolChoice
+    )
+
+    @Serializable
+    private data class ChatRequestWire(
+        val model: String,
+        val messages: List<MessageWire>,
+        val temperature: Double? = null,
+        @SerialName("max_tokens") val maxTokens: Int? = null,
+        val tools: List<ToolWire>? = null,
+        @SerialName("tool_choice") val toolChoice: String? = null
+    )
+
+    @Serializable
+    private data class MessageWire(
+        val role: String,
+        val content: String? = null,
+        @SerialName("tool_calls") val toolCalls: List<ToolCallWire>? = null,
+        @SerialName("tool_call_id") val toolCallId: String? = null
+    )
+
+    @Serializable
+    private data class ToolWire(val type: String = "function", val function: FunctionWire)
+
+    @Serializable
+    private data class FunctionWire(val name: String, val description: String, val parameters: JsonElement)
+
+    @Serializable
+    private data class ToolCallWire(
+        val id: String? = null,
+        val type: String = "function",
+        val function: FunctionCallWire? = null
+    ) {
+        fun toToolCall(): ToolCall? {
+            val fn = function ?: return null
+            val name = fn.name?.takeIf { it.isNotBlank() } ?: return null
+            return ToolCall(id = id ?: "", name = name, argumentsJson = fn.arguments ?: "{}")
+        }
+    }
+
+    @Serializable
+    private data class FunctionCallWire(val name: String? = null, val arguments: String? = null)
+
     @Serializable
     private data class ChatCompletionResponse(
         val model: String? = null,
@@ -128,10 +205,16 @@ class OpenAiCompatibleClient(
         val usage: TokenUsage? = null
     ) {
         @Serializable
-        data class Choice(val message: Message? = null)
+        data class Choice(
+            val message: Message? = null,
+            @SerialName("finish_reason") val finishReason: String? = null
+        )
 
         @Serializable
-        data class Message(val content: String? = null)
+        data class Message(
+            val content: String? = null,
+            @SerialName("tool_calls") val toolCalls: List<ToolCallWire>? = null
+        )
     }
 
     @Serializable
