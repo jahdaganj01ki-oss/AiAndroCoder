@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +46,13 @@ import androidx.compose.ui.unit.dp
 
 /** Project view: session chat with tool cards plus the file list with diff. */
 @Composable
-fun ProjectScreen(state: ProjectUiState, viewModel: ProjectViewModel) {
+fun ProjectScreen(
+    state: ProjectUiState,
+    viewModel: ProjectViewModel,
+    githubViewModel: ai.aiandrocoder.ui.github.GitHubViewModel
+) {
+    val githubState by githubViewModel.state.collectAsState()
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val project = state.selected ?: return
     var showFiles by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
@@ -125,6 +132,52 @@ fun ProjectScreen(state: ProjectUiState, viewModel: ProjectViewModel) {
                                 label = { Text(autonomyLabel(level.name)) }
                             )
                         }
+                    }
+                    if (project.repoFullName != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MonoChip("GitHub")
+                            Text(
+                                "${project.repoFullName} · ${project.repoBranch ?: "main"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    githubViewModel.pushProject(project) { updated ->
+                                        viewModel.refreshSelected(updated)
+                                    }
+                                },
+                                enabled = !githubState.pushing && !state.running
+                            ) { Text(if (githubState.pushing) "Pusht …" else "Auf GitHub pushen") }
+                            if (project.lastPushBranch != null) {
+                                OutlinedButton(
+                                    onClick = { githubViewModel.createPullRequest(project) },
+                                    enabled = !githubState.pushing
+                                ) { Text("PR erstellen") }
+                            }
+                        }
+                        githubState.message?.let { message ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        githubState.error?.let { error ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        githubState.lastPrUrl?.let { url ->
+                            Spacer(Modifier.height(4.dp))
+                            TextButton(onClick = { uriHandler.openUri(url) }) { Text("PR auf GitHub öffnen") }
+                        }
+                        Text(
+                            "Der Push geht auf einen neuen agent/…-Branch, ${project.repoBranch ?: "main"} bleibt unverändert.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
