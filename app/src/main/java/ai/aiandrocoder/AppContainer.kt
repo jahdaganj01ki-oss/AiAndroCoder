@@ -36,4 +36,11 @@ class AppContainer(context: Context) : AppDependencies {
     )
 
     override val routingClient = RoutingLlmClient(llmClient)
+
+    override val githubApi = ai.aiandrocoder.github.GitHubApi(
+        httpClient = httpClient,
+        tokenProvider = { secretStore.getCached(ai.aiandrocoder.ui.GITHUB_TOKEN_REF) }
+    )
+
+    override val repoSync = ai.aiandrocoder.github.RepoSync(githubApi)
 }
