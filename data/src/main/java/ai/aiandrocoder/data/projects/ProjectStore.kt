@@ -20,7 +20,14 @@ data class ProjectRecord(
     val updatedAt: Long = 0,
     /** Direct model choice for the agent; null means the coder alias decides. */
     val modelProviderId: String? = null,
-    val modelId: String? = null
+    val modelId: String? = null,
+    /** Linked GitHub repository ("owner/name"); null for purely local projects. */
+    val repoFullName: String? = null,
+    val repoBranch: String? = null,
+    /** Branch commit the local copy is based on (conflict check before push). */
+    val baseCommitSha: String? = null,
+    /** Last work branch pushed from this project. */
+    val lastPushBranch: String? = null
 )
 
 @Serializable
