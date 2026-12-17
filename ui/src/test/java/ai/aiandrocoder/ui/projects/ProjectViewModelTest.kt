@@ -24,13 +24,13 @@ import ai.aiandrocoder.ui.AppDependencies
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,7 +40,13 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProjectViewModelTest {
 
-    private val dispatcher = StandardTestDispatcher()
+    // The file-backed store does real IO on Dispatchers.IO, so these tests
+    // run in real time and poll the state instead of using a test scheduler.
+    private suspend fun awaitState(predicate: (ProjectUiState) -> Boolean): ProjectUiState =
+        withTimeout(10_000) {
+            while (!predicate(viewModel.state.value)) delay(25)
+            viewModel.state.value
+        }
 
     private class FakeConfigStore(initial: AppConfig) : ConfigStore {
         private val flow = MutableStateFlow(initial)
@@ -99,7 +105,7 @@ class ProjectViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(dispatcher)
+        Dispatchers.setMain(Dispatchers.Unconfined)
         store = FileProjectStore(Files.createTempDirectory("project-vm-test").toFile())
         val fakeClient = ScriptedClient(
             listOf(
@@ -131,31 +137,24 @@ class ProjectViewModelTest {
     }
 
     @Test
-    fun `create project writes scaffold and selects it`() = runTest(dispatcher) {
+    fun `create project writes scaffold and selects it`() = runBlocking {
         viewModel.createProject("TodoTest")
-        advanceUntilIdle()
-        val state = viewModel.state.value
+        val state = awaitState { it.files.contains("settings.gradle.kts") }
         assertEquals("TodoTest", state.selected?.name)
         assertTrue(state.files.contains("app/src/main/java/app/todotest/MainActivity.kt"))
-        assertTrue(state.files.contains("settings.gradle.kts"))
     }
 
     @Test
-    fun `build run shows tool card and undo restores scaffold`() = runTest(dispatcher) {
+    fun `build run shows tool card and undo restores scaffold`() = runBlocking {
         viewModel.createProject("TodoTest")
-        advanceUntilIdle()
+        awaitState { it.files.contains("settings.gradle.kts") }
         viewModel.send("Baue eine To-do-App")
-        advanceUntilIdle()
-        var state = viewModel.state.value
-        assertTrue(!state.running)
+        var state = awaitState { !it.running && it.files.contains("Todo.kt") }
         assertTrue(state.items.any { it is SessionItem.ToolItem && it.name == "write_file" && !it.running })
-        assertTrue(state.files.contains("Todo.kt"))
         assertTrue(state.canUndo)
 
         viewModel.undo()
-        advanceUntilIdle()
-        state = viewModel.state.value
-        assertTrue(!state.files.contains("Todo.kt"))
+        state = awaitState { !it.files.contains("Todo.kt") && it.files.contains("settings.gradle.kts") }
         assertTrue(state.files.contains("settings.gradle.kts"))
     }
 }
