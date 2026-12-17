@@ -1,5 +1,7 @@
 package ai.aiandrocoder.ui
 
+import ai.aiandrocoder.ui.github.GitHubScreen
+import ai.aiandrocoder.ui.github.GitHubViewModel
 import ai.aiandrocoder.ui.projects.ProjectScreen
 import ai.aiandrocoder.ui.projects.ProjectViewModel
 import ai.aiandrocoder.ui.projects.ProjectsScreen
@@ -54,9 +56,11 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
     val state by viewModel.state.collectAsState()
     val projectViewModel = remember { ProjectViewModel(dependencies) }
     val projectState by projectViewModel.state.collectAsState()
+    val githubViewModel = remember { GitHubViewModel(dependencies) }
     var tab by remember { mutableStateOf(Tab.AGENTS) }
     var modelsForProvider by remember { mutableStateOf<String?>(null) }
     var chatOpen by remember { mutableStateOf(false) }
+    var githubOpen by remember { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
@@ -70,11 +74,12 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         Tab.entries.forEach { entry ->
                             NavigationBarItem(
-                                selected = tab == entry && modelsForProvider == null && !chatOpen,
+                                selected = tab == entry && modelsForProvider == null && !chatOpen && !githubOpen,
                                 onClick = {
                                     tab = entry
                                     modelsForProvider = null
                                     chatOpen = false
+                                    githubOpen = false
                                 },
                                 icon = { Icon(entry.icon, contentDescription = entry.label) },
                                 label = { Text(entry.label) },
@@ -93,6 +98,15 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                 Box(modifier = Modifier.padding(padding)) {
                     val modelsProviderId = modelsForProvider
                     when {
+                        githubOpen -> GitHubScreen(
+                            viewModel = githubViewModel,
+                            onBack = { githubOpen = false },
+                            onImported = { record ->
+                                githubOpen = false
+                                projectViewModel.reloadProjects()
+                                projectViewModel.selectProject(record.id)
+                            }
+                        )
                         chatOpen -> TestChatScreen(state, viewModel, onBack = { chatOpen = false })
                         modelsProviderId != null -> ModelCatalogScreen(
                             providerId = modelsProviderId,
@@ -102,13 +116,15 @@ fun AiAndroCoderRoot(dependencies: AppDependencies) {
                         )
                         tab == Tab.AGENTS && projectState.selected != null -> ProjectScreen(
                             state = projectState,
-                            viewModel = projectViewModel
+                            viewModel = projectViewModel,
+                            githubViewModel = githubViewModel
                         )
                         tab == Tab.AGENTS -> ProjectsScreen(
                             state = projectState,
                             viewModel = projectViewModel,
                             onOpenTestChat = { chatOpen = true },
-                            onOpenProviders = { tab = Tab.PROVIDERS }
+                            onOpenProviders = { tab = Tab.PROVIDERS },
+                            onOpenGitHub = { githubOpen = true }
                         )
                         tab == Tab.PROVIDERS -> ProvidersScreen(
                             state = state,
