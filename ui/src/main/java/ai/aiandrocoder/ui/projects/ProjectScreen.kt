@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 fun ProjectScreen(state: ProjectUiState, viewModel: ProjectViewModel) {
     val project = state.selected ?: return
     var showFiles by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var questionAnswer by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -122,6 +125,20 @@ fun ProjectScreen(state: ProjectUiState, viewModel: ProjectViewModel) {
                                 label = { Text(autonomyLabel(level.name)) }
                             )
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MonoChip("Modell")
+                        Text(
+                            modelLabel(state, project.modelProviderId, project.modelId),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(onClick = {
+                            viewModel.loadModels()
+                            showModelPicker = true
+                        }) { Text("Wählen") }
                     }
                 }
                 items(state.items) { item -> SessionItemRow(item) }
@@ -200,7 +217,149 @@ fun ProjectScreen(state: ProjectUiState, viewModel: ProjectViewModel) {
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    if (showModelPicker) {
+        ModelPickerDialog(state, viewModel, onDismiss = { showModelPicker = false })
+    }
 }
+
+/** Grouped, filterable model choice for the project. */
+@Composable
+private fun ModelPickerDialog(state: ProjectUiState, viewModel: ProjectViewModel, onDismiss: () -> Unit) {
+    val project = state.selected ?: return
+    var query by remember { mutableStateOf("") }
+    var freeOnly by remember { mutableStateOf(false) }
+    var toolsOnly by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Modell wählen") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Suche (z. B. glm, llama, free)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = freeOnly,
+                        onClick = { freeOnly = !freeOnly },
+                        label = { Text("Nur Free") }
+                    )
+                    FilterChip(
+                        selected = toolsOnly,
+                        onClick = { toolsOnly = !toolsOnly },
+                        label = { Text("Nur mit Tools") }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (state.loadingModels) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp))
+                        Text("Modelle werden geladen …", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                state.modelsError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                }
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    item {
+                        ModelRow(
+                            title = "Alias: coder (Standard)",
+                            detail = "Nutzt die Alias-Zuordnung aus dem Provider-Tab",
+                            selected = project.modelId == null,
+                            onClick = {
+                                viewModel.setModel(null, null)
+                                onDismiss()
+                            }
+                        )
+                    }
+                    val grouped = state.modelsByProvider.entries
+                        .sortedBy { state.providerNames[it.key] ?: it.key }
+                    for ((providerId, models) in grouped) {
+                        val filtered = models.filter { model ->
+                            (query.isBlank() || model.id.contains(query, ignoreCase = true)) &&
+                                (!freeOnly || model.isFree) &&
+                                (!toolsOnly || model.canUseTools)
+                        }
+                        if (filtered.isEmpty()) continue
+                        item {
+                            Spacer(Modifier.height(10.dp))
+                            SectionHeader(state.providerNames[providerId] ?: providerId)
+                        }
+                        items(filtered) { model ->
+                            ModelRow(
+                                title = model.id,
+                                detail = buildString {
+                                    if (model.isFree) append("Free · ")
+                                    append(
+                                        when (model.supportsTools) {
+                                            true -> "Tools: ja"
+                                            false -> "Tools: nein"
+                                            null -> "Tools: unbekannt"
+                                        }
+                                    )
+                                    model.contextLength?.let { append(" · Kontext $it") }
+                                },
+                                selected = project.modelProviderId == providerId && project.modelId == model.id,
+                                onClick = {
+                                    viewModel.setModel(providerId, model.id)
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                    if (!state.loadingModels && state.modelsByProvider.isEmpty()) {
+                        item {
+                            Text(
+                                "Keine Modelle geladen. Prüfe im Provider-Tab, ob ein Account mit Key existiert.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Schließen") }
+        }
+    )
+}
+
+@Composable
+private fun ModelRow(title: String, detail: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else MaterialTheme.colorScheme.surface
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+                if (selected) StatusBadge("aktiv", MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun modelLabel(state: ProjectUiState, providerId: String?, modelId: String?): String =
+    if (providerId == null || modelId == null) "Alias: coder"
+    else "${state.providerNames[providerId] ?: providerId} · $modelId"
 
 @Composable
 private fun SessionItemRow(item: SessionItem) {
