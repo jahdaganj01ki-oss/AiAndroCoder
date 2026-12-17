@@ -177,7 +177,10 @@ class OpenAiCompatibleClient(
     )
 
     @Serializable
-    private data class ToolWire(val type: String = "function", val function: FunctionWire)
+    private data class ToolWire(
+        @kotlinx.serialization.EncodeDefault val type: String = "function",
+        val function: FunctionWire
+    )
 
     @Serializable
     private data class FunctionWire(val name: String, val description: String, val parameters: JsonElement)
@@ -185,7 +188,7 @@ class OpenAiCompatibleClient(
     @Serializable
     private data class ToolCallWire(
         val id: String? = null,
-        val type: String = "function",
+        @kotlinx.serialization.EncodeDefault val type: String = "function",
         val function: FunctionCallWire? = null
     ) {
         fun toToolCall(): ToolCall? {
